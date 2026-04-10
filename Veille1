@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ENGIE Veille Pro</title>
+
+<style>
+body{
+  margin:0;
+  font-family: system-ui;
+  background:#0a0f0d;
+  color:#d4e8d8;
+}
+
+.container{
+  max-width:900px;
+  margin:auto;
+  padding:20px;
+}
+
+.card{
+  background:#111a15;
+  border:1px solid #1e2e22;
+  border-radius:12px;
+  padding:16px;
+  margin-bottom:14px;
+}
+
+.title{
+  font-size:24px;
+  font-weight:700;
+  color:white;
+}
+
+.price{
+  font-size:40px;
+  font-weight:800;
+  color:#00e87a;
+}
+
+.row{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+}
+
+button{
+  padding:10px 14px;
+  border-radius:8px;
+  border:none;
+  cursor:pointer;
+  font-weight:600;
+}
+
+.primary{background:#00e87a;}
+.dark{background:#1e2e22;color:#fff;}
+
+.signal{
+  padding:10px;
+  border-radius:8px;
+  margin-top:10px;
+}
+
+.buy{background:rgba(0,232,122,0.15); color:#00e87a;}
+.sell{background:rgba(255,61,90,0.15); color:#ff3d5a;}
+.watch{background:rgba(255,179,71,0.15); color:#ffb347;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="card">
+    <div class="title">ENGIE · Veille Pro</div>
+  </div>
+
+  <div class="card">
+    <div>Prix actuel</div>
+    <div class="price" id="price">--</div>
+    <div id="change"></div>
+  </div>
+
+  <div class="card">
+    <div id="signal" class="signal watch">En attente...</div>
+  </div>
+
+  <div class="card">
+    <div>Seuil achat</div>
+    <input id="buy" type="number" value="23"><br><br>
+
+    <div>Seuil vente</div>
+    <input id="sell" type="number" value="30"><br><br>
+
+    <div>Stop loss</div>
+    <input id="stop" type="number" value="21"><br><br>
+
+    <div class="row">
+      <button class="primary" onclick="start()">Démarrer</button>
+      <button class="dark" onclick="refresh()">Refresh</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+
+let price = 26;
+let last = 26;
+let running = false;
+
+// 🔥 API simple et stable
+async function getPrice(){
+  try{
+    const r = await fetch("https://stooq.com/q/l/?s=engi.pa&f=sd2t2ohlcv&h&e=json");
+    const d = await r.json();
+    const p = parseFloat(d.symbols[0].close);
+    return isNaN(p) ? null : p;
+  } catch(e){
+    return null;
+  }
+}
+
+// fallback simulation
+function simulate(p){
+  return p * (1 + (Math.random()-0.5)*0.01);
+}
+
+function signal(p){
+  const buy = +buy.value;
+  const sell = +sell.value;
+  const stop = +stop.value;
+
+  if(p <= stop) return ["STOP / SELL","sell"];
+  if(p <= buy) return ["ACHAT","buy"];
+  if(p >= sell) return ["VENTE","sell"];
+  return ["WATCH","watch"];
+}
+
+function update(){
+  document.getElementById("price").innerText = price.toFixed(2)+" €";
+
+  const diff = price - last;
+  document.getElementById("change").innerText =
+    (diff>=0?"+":"") + diff.toFixed(2)+" €";
+
+  const [txt,type] = signal(price);
+  const el = document.getElementById("signal");
+
+  el.className = "signal "+type;
+  el.innerText = "Signal : "+txt;
+}
+
+async function loop(){
+  const real = await getPrice();
+
+  last = price;
+  price = real || simulate(price);
+
+  update();
+
+  if(running){
+    setTimeout(loop, 5000);
+  }
+}
+
+function start(){
+  if(running) return;
+  running = true;
+  loop();
+}
+
+function refresh(){
+  loop();
+}
+
+</script>
+
+</body>
+</html>
